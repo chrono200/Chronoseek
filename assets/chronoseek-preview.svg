@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+<title id="title">ChronoSeek animated search interface concept</title>
+<desc id="desc">A dark search dashboard concept with a query field, animated scan line, source indicators and ranked search result cards.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#080d18"/><stop offset="1" stop-color="#111b2d"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#49e0c1"/><stop offset="1" stop-color="#70a7ff"/></linearGradient>
+  <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#152238"/><stop offset="1" stop-color="#101a2b"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <clipPath id="scanClip"><rect x="70" y="260" width="1060" height="2" rx="1"/></clipPath>
+</defs>
+<rect width="1200" height="680" rx="28" fill="url(#bg)"/>
+<circle cx="1030" cy="90" r="210" fill="#284a72" opacity=".12"/>
+<circle cx="140" cy="590" r="250" fill="#1a776d" opacity=".08"/>
+<rect x="1" y="1" width="1198" height="678" rx="27" fill="none" stroke="#26364d"/>
+<!-- top bar -->
+<g font-family="Inter,Segoe UI,Arial,sans-serif">
+  <circle cx="76" cy="66" r="20" fill="#14283a" stroke="#49e0c1" stroke-opacity=".65"/>
+  <path d="M67 66a9 9 0 1 1 18 0a9 9 0 0 1-18 0M82 73l8 8" fill="none" stroke="#64e8d0" stroke-width="2.8" stroke-linecap="round"/>
+  <text x="108" y="73" fill="#f0f6ff" font-size="24" font-weight="700" letter-spacing="1.5">CHRONO<tspan fill="#66dfca">SEEK</tspan></text>
+  <text x="1128" y="69" text-anchor="end" fill="#8295b0" font-size="12" letter-spacing="2">SEARCH INTELLIGENCE</text>
+  <path d="M70 112H1130" stroke="#26364d"/>
+  <text x="72" y="160" fill="#f3f7ff" font-size="30" font-weight="650">Find signal. Skip the noise.</text>
+  <text x="72" y="190" fill="#8fa2bd" font-size="15">A focused search experience, built around sources you can verify.</text>
+  <!-- search field -->
+  <rect x="70" y="218" width="1060" height="66" rx="14" fill="#0c1524" stroke="#36516b" stroke-width="1.5"/>
+  <circle cx="105" cy="251" r="10" fill="none" stroke="#66dfca" stroke-width="2.4"/>
+  <path d="M112 258l8 8" stroke="#66dfca" stroke-width="2.4" stroke-linecap="round"/>
+  <text x="140" y="258" fill="#e6eef9" font-size="17">How does local-first search ranking work?</text>
+  <rect x="985" y="230" width="128" height="42" rx="9" fill="url(#accent)"/>
+  <text x="1049" y="256" text-anchor="middle" fill="#071521" font-size="14" font-weight="700">SEARCH ↗</text>
+  <!-- scan line -->
+  <g clip-path="url(#scanClip)">
+    <rect x="70" y="259" width="240" height="2" fill="url(#accent)" filter="url(#glow)">
+      <animate attributeName="x" values="-240;1130" dur="3.8s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+  <!-- provider row -->
+  <text x="72" y="322" fill="#7f93ae" font-size="11" font-weight="700" letter-spacing="1.8">SOURCE NETWORK</text>
+  <g font-size="12" font-weight="600">
+    <rect x="72" y="338" width="112" height="32" rx="16" fill="#15302f" stroke="#2c7168"/><circle cx="89" cy="354" r="4" fill="#54dfbd"><animate attributeName="opacity" values="1;.35;1" dur="1.8s" repeatCount="indefinite"/></circle><text x="101" y="358" fill="#a9e9dc">Google</text>
+    <rect x="194" y="338" width="104" height="32" rx="16" fill="#172a42" stroke="#35577c"/><circle cx="211" cy="354" r="4" fill="#72aaff"/><text x="223" y="358" fill="#bfd5f4">Bing</text>
+    <rect x="308" y="338" width="138" height="32" rx="16" fill="#172a42" stroke="#35577c"/><circle cx="325" cy="354" r="4" fill="#72aaff"/><text x="337" y="358" fill="#bfd5f4">DuckDuckGo</text>
+    <rect x="456" y="338" width="100" height="32" rx="16" fill="#172a42" stroke="#35577c"/><circle cx="473" cy="354" r="4" fill="#72aaff"/><text x="485" y="358" fill="#bfd5f4">Brave</text>
+  </g>
+  <text x="1128" y="359" text-anchor="end" fill="#6f879f" font-size="11">ILLUSTRATIVE UI · NOT LIVE RESULTS</text>
+  <!-- results heading -->
+  <text x="72" y="416" fill="#eaf1fb" font-size="16" font-weight="700">Ranked results</text>
+  <text x="1128" y="416" text-anchor="end" fill="#7e94af" font-size="12">DEDUPLICATED · SOURCE-FIRST</text>
+  <!-- result cards -->
+  <g>
+    <rect x="70" y="435" width="1060" height="76" rx="12" fill="url(#panel)" stroke="#293d56"/>
+    <circle cx="99" cy="473" r="13" fill="#183b3a"/><text x="99" y="478" text-anchor="middle" fill="#62e1c7" font-size="12" font-weight="700">01</text>
+    <text x="128" y="465" fill="#73e4cf" font-size="11" font-weight="700">DEVELOPER DOCUMENTATION</text>
+    <text x="128" y="488" fill="#e6eef9" font-size="16" font-weight="600">A practical guide to local-first search ranking</text>
+    <text x="1098" y="478" text-anchor="end" fill="#9bb0c9" font-size="12">SOURCE ↗</text>
+    <rect x="70" y="521" width="1060" height="76" rx="12" fill="url(#panel)" stroke="#293d56"/>
+    <circle cx="99" cy="559" r="13" fill="#1a2d47"/><text x="99" y="564" text-anchor="middle" fill="#8ab8ff" font-size="12" font-weight="700">02</text>
+    <text x="128" y="551" fill="#8ab8ff" font-size="11" font-weight="700">RESEARCH ARTICLE</text>
+    <text x="128" y="574" fill="#e6eef9" font-size="16" font-weight="600">Building reliable multi-engine search pipelines</text>
+    <text x="1098" y="564" text-anchor="end" fill="#9bb0c9" font-size="12">SOURCE ↗</text>
+  </g>
+  <text x="72" y="642" fill="#60758f" font-size="11" letter-spacing="1.2">CHRONO / LOCAL INTELLIGENCE · VERIFIED SOURCES OVER GENERATED ANSWERS</text>
+  <g transform="translate(1082 637)">
+    <circle cx="0" cy="0" r="4" fill="#53dfbf" filter="url(#glow)"/>
+    <circle cx="0" cy="0" r="4" fill="none" stroke="#53dfbf" opacity=".8"><animate attributeName="r" values="4;11;4" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0;.8" dur="2s" repeatCount="indefinite"/></circle>
+  </g>
+</g>
+</svg>
