@@ -1,0 +1,58 @@
+"""Concurrent provider retrieval with bounded retries and sparse-result fallback."""
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import time
+
+from providers.html_adapters import default_providers
+from core.query import build_query_plan
+from core.ranking import rank_results
+from core.dedup import deduplicate
+
+
+class SearchManager:
+    def __init__(self, providers=None, workers=4, retries=1, expansion_threshold=4):
+        self.providers = providers or default_providers()
+        self.workers = max(1, min(int(workers), 4))
+        self.retries = max(0, min(int(retries), 2))
+        self.expansion_threshold = max(1, min(int(expansion_threshold), 8))
+
+    def _run_provider(self, provider, query, limit):
+        last_error = None
+        for attempt in range(self.retries + 1):
+            try:
+                return provider.name, provider.search(query, limit), None
+            except Exception as exc:
+                last_error = str(exc)[:180]
+                if attempt < self.retries:
+                    time.sleep(0.25 * (attempt + 1))
+        return provider.name, [], last_error or "provider failed"
+
+    def _retrieve(self, query, limit):
+        results, warnings = [], []
+        with ThreadPoolExecutor(max_workers=self.workers) as pool:
+            futures = [pool.submit(self._run_provider, p, query, limit) for p in self.providers]
+            for future in as_completed(futures):
+                name, items, error = future.result()
+                if error:
+                    warnings.append(name + ": " + error)
+                results.extend(items)
+        return results, warnings
+
+    def search(self, query, limit=10):
+        limit = max(1, min(int(limit), 30))
+        plan = build_query_plan(query)
+        results, warnings = self._retrieve(plan.primary, limit)
+        unique = deduplicate(results)
+        primary_ranked = rank_results(plan.original, unique)
+        useful = sum(1 for item in primary_ranked if item.relevance >= 3.0)
+
+        # Expansion is a bounded second pass, only when the first pass has too
+        # few relevant unique pages. This avoids doubling healthy searches.
+        if useful < min(self.expansion_threshold, limit) and plan.fallbacks and (unique or not warnings):
+            expanded, expanded_warnings = self._retrieve(plan.fallbacks[0], limit)
+            results.extend(expanded)
+            warnings.extend("expanded query: " + item for item in expanded_warnings)
+            warnings.append("deterministic query expansion used (" + plan.intent + ")")
+
+        results = deduplicate(results)
+        results = rank_results(plan.original, results)
+        return results[:limit], warnings

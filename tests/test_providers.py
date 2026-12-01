@@ -1,0 +1,70 @@
+import unittest
+from unittest.mock import patch
+
+from providers.html_adapters import (
+    GoogleProvider, BingProvider, DuckDuckGoProvider, BraveProvider,
+)
+
+
+class FakeHeaders:
+    def get_content_charset(self):
+        return "utf-8"
+
+
+class FakeResponse:
+    def __init__(self, body):
+        self.body = body.encode("utf-8")
+        self.headers = FakeHeaders()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self, limit):
+        return self.body[:limit]
+
+
+class ProviderFixtureTests(unittest.TestCase):
+    def test_adapters_parse_provider_shaped_external_result_links(self):
+        cases = [
+            (GoogleProvider(), '<a href="https://docs.example.org/python">Python documentation guide</a>'),
+            (BingProvider(), '<li class="b_algo"><a href="https://docs.example.org/python">Python documentation guide</a></li>'),
+            (DuckDuckGoProvider(), '<a class="result__a" href="https://docs.example.org/python">Python documentation guide</a>'),
+            (BraveProvider(), '<a href="https://docs.example.org/python">Python documentation guide</a>'),
+        ]
+        for provider, anchor in cases:
+            with self.subTest(provider=provider.name):
+                html = '<html><body>' + anchor + '</body></html>'
+                with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+                    results = provider.search("Python documentation", limit=5)
+                self.assertEqual(len(results), 1)
+                self.assertEqual(results[0].url, "https://docs.example.org/python")
+                self.assertEqual(results[0].provider, provider.name)
+
+
+    def test_duckduckgo_redirect_is_unwrapped_to_original_source(self):
+        html = ('<a class="result__a" href="https://duckduckgo.com/l/?uddg='
+                'https%3A%2F%2Fdocs.example.org%2Fpython">Python documentation guide</a>')
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            results = DuckDuckGoProvider().search("Python documentation", limit=5)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].url, "https://docs.example.org/python")
+
+    def test_domain_substrings_are_not_mistaken_for_search_engines(self):
+        html = '<a href="https://notgoogle.com/article">Python documentation guide</a>'
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            results = GoogleProvider().search("Python documentation", limit=5)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].domain, "notgoogle.com")
+
+    def test_challenge_page_is_reported_as_provider_failure(self):
+        html = "<html><body>Unusual traffic detected. Verify you are human.</body></html>"
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            with self.assertRaisesRegex(RuntimeError, "verification"):
+                GoogleProvider().search("test query")
+
+
+if __name__ == "__main__":
+    unittest.main()

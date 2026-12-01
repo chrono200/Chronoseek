@@ -1,109 +1,171 @@
-# ChronoSeek
+# ChronoSeek 3.0
 
-**A lightweight, multi-source search engine built around local intelligence and verifiable sources.**
+**Lightweight multi-provider web search with local query intelligence and source-first results.**
 
-ChronoSeek is a Chrono project exploring a better way to search: gather results from multiple search providers, evaluate them locally, remove noise and duplication, and send people to the original source pages.
-
-> **Project status: Early development.** This repository is the home for the ChronoSeek project. The interface below is an animated design preview, not a screenshot of a finished or currently working application. Features described as planned are not yet claims of implementation.
-
-## Interface preview
+ChronoSeek retrieves public search pages, normalises and deduplicates results, ranks them locally with field-weighted BM25 and exact-match signals, and extracts passages or code from the original pages. It is designed for Android Termux and desktop Linux with Python's standard library only.
 
 <p align="center">
   <img src="assets/chronoseek-preview.svg" alt="Animated concept preview of the ChronoSeek search interface" width="100%" />
 </p>
+<p align="center"><sub>Animated interface concept — illustrative only, not live search data.</sub></p>
 
-<p align="center"><sub>Animated concept · illustrative results and provider indicators · not live search data</sub></p>
+## 1. Installation
 
-## What ChronoSeek is aiming to do
+### Android (Termux)
 
-- **Search across sources:** use Google as the primary provider where accessible, with other supported providers such as Bing, DuckDuckGo and Brave as alternatives or additional sources.
-- **Keep query intelligence local:** handle query understanding, result cleanup, ranking, deduplication and relevance checks on the user's device.
-- **Prioritise original sources:** show genuine destination pages and make it clear where each result came from.
-- **Reduce noise:** filter weak, duplicate or unrelated results instead of filling the page with low-quality matches.
-- **Stay lightweight:** target Python's standard library first, with the constraints of non-rooted Android/Termux and modest hardware in mind.
+Install Termux from F-Droid or the official Termux GitHub releases, open it, then run:
 
-Provider availability and page formats can change. ChronoSeek will need to detect failures and degrade gracefully rather than pretend every provider is always available.
-
-## Planned search flow
-
-```text
-User query
-    |
-    v
-Local query understanding
-    |
-    v
-Provider selection and retrieval
-    |
-    v
-Result parsing and normalisation
-    |
-    v
-Local deduplication and relevance checks
-    |
-    v
-Local ranking
-    |
-    v
-Source-linked results
+```sh
+pkg update && pkg upgrade
+pkg install python git
 ```
 
-The intended separation is deliberate:
+Clone ChronoSeek and enter the project directory:
 
-| Component | Responsibility |
-|---|---|
-| Provider adapters | Retrieve search pages or results where supported |
-| Query processing | Understand and prepare the search query locally |
-| Normalisation | Convert provider-specific results into one common structure |
-| Deduplication | Detect repeated pages and equivalent results |
-| Relevance and ranking | Score and order results locally |
-| Interface | Present useful results with their original source links |
+```sh
+git clone https://github.com/chrono200/Chronoseek.git
+cd Chronoseek
+```
 
-## Privacy and design principles
+Start the application:
 
-1. **No remote AI relevance service.** Search-result relevance checks and ranking are intended to run locally.
-2. **No AI-written search results.** ChronoSeek should surface source pages, not fabricate citations or replace them with generated answers.
-3. **No invented links.** A result must point to a real destination supplied or verified by its provider.
-4. **Honest provider status.** Unsupported, blocked or unavailable providers must be reported as such.
-5. **Small-footprint engineering.** Avoid unnecessary dependencies, background services and paid API requirements.
+```sh
+python server.py
+```
 
-Search providers may still receive the query when ChronoSeek requests results from them. Local processing does not mean the query is hidden from the selected search provider.
+Keep Termux running and open this address in your Android browser:
 
-## Platform direction
+```text
+http://127.0.0.1:8787
+```
 
-The initial engineering target is **Python on Android Termux**, with support for ordinary Linux environments as practical. The project favours:
+### Linux
 
-- Python standard library wherever reasonable
-- No root requirement
-- Low memory and storage usage
-- Minimal network traffic
-- Clear errors and useful diagnostics
+Use Python 3.9 or newer, then run:
 
-## Current development status
+```sh
+git clone https://github.com/chrono200/Chronoseek.git
+cd Chronoseek
+python3 server.py
+```
 
-This repository has just been established. The animated preview is a visual direction for the interface; it does not indicate that the search pipeline or provider integrations are complete.
+Open `http://127.0.0.1:8787` in your browser.
 
-Implementation milestones:
+### Dependencies
 
-- [ ] Establish the lightweight project structure
-- [ ] Build and test provider adapters independently
-- [ ] Define a common result format
-- [ ] Implement local normalisation and deduplication
-- [ ] Implement local relevance scoring and ranking
-- [ ] Build the search interface around real provider results
-- [ ] Test on non-rooted Android/Termux
-- [ ] Document verified setup and usage instructions
+- Python 3.9+
+- Internet access for web searches and source-page retrieval
+- Python standard library only
+- No `pip install`, root access, paid API key or remote AI service is required
 
-A milestone should only be marked complete when its behaviour has been implemented and tested.
+## 2. Usage
 
-## Repository structure
+1. Start the server with `python server.py` (or `python3 server.py` on Linux).
+2. Open `http://127.0.0.1:8787`.
+3. Enter a query and press **Search**.
+4. Select a mode if you want to guide local extraction:
+   - **Auto** — infer a basic mode from the query.
+   - **How to** — favour steps and procedural passages.
+   - **Code** — favour code-related source pages and extracted examples.
+   - **Facts** — favour matching factual passages.
+   - **Compare** — try to separate source passages for both sides.
+5. Open the original source links to verify context and details.
 
-The repository will grow around independently testable components. The current `assets/` directory contains the README's animated concept preview.
+Stop the server with `Ctrl+C` in Termux or the terminal.
 
-## Name
+### Change the port
 
-**ChronoSeek** — part of the Chrono project family by **Chronodisrup**.
+The default address is `127.0.0.1:8787`. To use another port:
+
+```sh
+PORT=9000 python server.py
+```
+
+Then open `http://127.0.0.1:9000`.
+
+### Health check
+
+With the server running:
+
+```sh
+curl http://127.0.0.1:8787/api/health
+```
+
+The response reports the application version and confirms that remote AI is not used.
+
+### Search API
+
+The browser uses the same local endpoint. You can call it directly:
+
+```sh
+curl -X POST http://127.0.0.1:8787/api/search \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"Python list comprehensions","mode":"auto"}'
+```
+
+The JSON response includes the query intent, extracted notes (when source material supports them), original source URLs, provider information and provider warnings. If no sufficiently relevant source results are found, ChronoSeek returns an error instead of inventing results.
+
+## 3. Run the tests
+
+From the project directory:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The test suite is offline and uses fixtures/fake providers. It checks provider URL construction, query intent, sparse-result expansion, ranking, URL canonicalisation, deduplication, page extraction and failure handling. Passing offline tests does **not** certify that a live search provider is reachable.
+
+## 4. How search works
+
+```text
+Original query
+    ↓
+Local intent detection
+    ↓
+Google / Bing / DuckDuckGo / Brave retrieval
+    ↓
+Sparse-result check → one deterministic fallback query if needed
+    ↓
+Normalisation and deduplication
+    ↓
+Local BM25 + exact-match ranking
+    ↓
+Safe source-page retrieval and text extraction
+    ↓
+Original source links + extracted passages
+```
+
+- The original query is always attempted first.
+- Query intent and at most one fallback expansion are computed locally with deterministic rules; no remote model receives the query for relevance scoring.
+- Expansion is only attempted when the first pass yields too few relevant unique pages, limiting extra network traffic.
+- BM25 ranking, exact-match boosts, filtering, deduplication and page extraction run locally.
+- ChronoSeek does not use generative AI to compose search answers. Any notes, steps or code shown are extracted and selected from fetched source pages.
+- Chrono Builder is intentionally separate and is not part of ordinary search.
+
+## 5. Provider and network limitations
+
+The current adapters use public HTML search pages rather than official provider APIs. Google is preferred by ordering, but it may block automated requests, return consent/challenge pages or change its markup. Bing, DuckDuckGo and Brave may also rate-limit, block or change their pages. Availability depends on provider policy, network, region and time; this repository does not claim that every provider is live or reliable on every connection.
+
+Search providers receive the query when ChronoSeek requests search results from them. Local processing means the query is not sent to a remote AI service; it does **not** hide the query from the selected search providers.
+
+ChronoSeek rejects unsupported or non-public destination URLs before fetching source pages. Extracted passages are heuristic excerpts, not a substitute for reading the original page. Always verify important or time-sensitive information at its source.
+
+## 6. Troubleshooting
+
+**Port already in use**
+
+```sh
+PORT=9000 python server.py
+```
+
+**No useful results**
+
+Try a more specific query or search again later. One or more providers may be blocking automated access or serving changed HTML. ChronoSeek intentionally prefers an empty result set over unrelated filler.
+
+**The page does not open**
+
+Confirm the server is still running and use the exact local address printed in the terminal. If you changed `PORT`, use that port in the browser URL.
 
 ---
 
-*Built with a source-first mindset: find the information, verify where it came from, and let the original source speak.*
+**ChronoSeek** · A Chronodisrup project.

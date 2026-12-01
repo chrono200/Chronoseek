@@ -1,0 +1,1 @@
+"""ChronoSeek search provider adapters."""

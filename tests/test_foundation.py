@@ -1,0 +1,50 @@
+import unittest
+from providers.base import SearchResult
+from providers.html_adapters import GoogleProvider, BingProvider, DuckDuckGoProvider, BraveProvider
+from core.dedup import deduplicate, canonical_url
+from core.ranking import relevance
+from core.search_manager import SearchManager
+
+
+class FakeProvider:
+    def __init__(self, name, results=None, error=None):
+        self.name, self.results, self.error = name, results or [], error
+    def search(self, query, limit=10):
+        if self.error:
+            raise RuntimeError(self.error)
+        return self.results[:limit]
+
+
+class FoundationTests(unittest.TestCase):
+    def test_all_provider_adapters_build_search_urls(self):
+        providers = [GoogleProvider(), BingProvider(), DuckDuckGoProvider(), BraveProvider()]
+        for provider in providers:
+            url = provider.build_url("PowerShell for loop", 10)
+            self.assertIn("https://", url)
+            self.assertIn("PowerShell", url)
+
+    def test_canonical_url_removes_tracking(self):
+        self.assertEqual(canonical_url("https://www.example.com/a/?utm_source=x&id=4#top"),
+                         "https://example.com/a?id=4")
+
+    def test_deduplicate_same_page_from_two_providers(self):
+        a = SearchResult("PowerShell for statement", "https://www.example.com/a?utm_source=g", "example.com", provider="google")
+        b = SearchResult("PowerShell for statement", "https://example.com/a", "example.com", provider="bing")
+        self.assertEqual(len(deduplicate([a, b])), 1)
+
+    def test_relevance_prefers_exact_title_match(self):
+        exact = relevance("PowerShell for loop", "PowerShell for loop examples", "Syntax and examples")
+        weak = relevance("PowerShell for loop", "Dictionary of programming terms", "A glossary")
+        self.assertGreater(exact, weak)
+
+    def test_search_manager_aggregates_and_reports_failures(self):
+        good = SearchResult("PowerShell for loop", "https://docs.example/powershell-loop", "docs.example", provider="fixture")
+        manager = SearchManager([FakeProvider("fixture", [good]), FakeProvider("offline", error="blocked")], retries=0)
+        results, warnings = manager.search("PowerShell for loop")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].provider, "fixture")
+        self.assertTrue(any("offline" in warning for warning in warnings))
+
+
+if __name__ == "__main__":
+    unittest.main()

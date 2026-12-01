@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>ChronoSeek — Answers, not articles</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{color-scheme:dark;--bg:#10151d;--panel:#171f2a;--line:#2a3543;--muted:#9aa8b8;--blue:#75a7ff;--lime:#c7f36b;--amber:#f2b66d}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:#f3f6fa;font-family:Manrope,system-ui,sans-serif}
+    .mono{font-family:"DM Mono",monospace}.shell{background:radial-gradient(ellipse at 50% -25%,rgba(70,116,190,.2),transparent 58%),linear-gradient(180deg,#121923 0%,#10151d 50%)}
+    .grain{background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");opacity:.13;pointer-events:none}
+    .surface{background:rgba(25,34,46,.82);border:1px solid rgba(153,174,199,.16);box-shadow:0 24px 80px rgba(0,0,0,.22)}
+    .searchbox{background:#f1f4f7;color:#15202b;box-shadow:0 16px 55px rgba(0,0,0,.22)}.searchbox input{color:#15202b}.searchbox input::placeholder{color:#778391}
+    .searchbox:focus-within{outline:3px solid rgba(117,167,255,.35)}
+    .pill{border:1px solid #344252;color:#b7c3d1;transition:.2s}.pill.active{background:#d6f58b;color:#172016;border-color:#d6f58b}
+    .pill:hover{border-color:#8ca5c0;color:#fff}.pill.active:hover{color:#172016}
+    .result{border:1px solid rgba(153,174,199,.15);background:rgba(25,34,46,.74);transition:.2s}
+    .result:hover{border-color:rgba(117,167,255,.55);transform:translateY(-2px);background:#1b2634}
+    .eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
+    .answer-copy{line-height:1.8;color:#d7e0e9}.answer-copy p{margin:.6rem 0}.answer-copy ol{list-style:decimal;padding-left:1.4rem}.answer-copy li{padding:.2rem 0}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere}.codebox{background:#0c1219;border:1px solid #2d3a49}
+    .btn{transition:.2s}.btn:hover{transform:translateY(-1px)}.btn-primary{background:#d6f58b;color:#172016}.btn-primary:hover{background:#e3ffab}
+    .fade{animation:fade .35s ease both}@keyframes fade{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+    .spinner{width:17px;height:17px;border:2px solid #536171;border-top-color:#d6f58b;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+    .source-link{color:#9fc2ff}.source-link:hover{color:#d6e5ff;text-decoration:underline}
+    ::selection{background:#d6f58b;color:#172016}
+  </style>
+</head>
+<body class="min-h-screen shell">
+  <div class="fixed inset-0 grain"></div>
+  <div class="relative max-w-6xl mx-auto px-5 sm:px-8">
+    <header class="flex items-center justify-between py-6 border-b border-white/10">
+      <a href="#" id="brand" class="flex items-center gap-3">
+        <span class="w-9 h-9 rounded-xl bg-[#d6f58b] text-[#172016] grid place-items-center font-extrabold text-lg">C.</span>
+        <span class="font-extrabold tracking-tight text-lg">ChronoSeek<span class="text-[#d6f58b]">.</span></span>
+      </a>
+      <div class="hidden sm:flex items-center gap-2 text-[11px] tracking-widest uppercase text-slate-400"><span class="w-2 h-2 rounded-full bg-[#c7f36b]"></span> Search intelligence · No AI API</div>
+      <a href="#about" class="text-xs text-slate-400 hover:text-white">How it works</a>
+    </header>
+
+    <main>
+      <section id="hero" class="pt-16 sm:pt-24 pb-12 max-w-4xl mx-auto text-center">
+        <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.04] px-3 py-1.5 text-[10px] tracking-[.18em] uppercase text-slate-300 mb-7">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#c7f36b]"></span> The source extraction engine
+        </div>
+        <h1 class="font-extrabold tracking-[-.055em] leading-[1.04] text-5xl sm:text-7xl lg:text-[82px]">Less searching.<br><span class="text-[#d6f58b]">More knowing.</span></h1>
+        <p class="text-slate-400 text-sm sm:text-base mt-6 max-w-xl mx-auto leading-7">Ask naturally. ChronoSeek searches the web, filters the noise, and brings the useful part to the surface.</p>
+        <form id="searchForm" class="searchbox mt-9 rounded-2xl p-2 flex items-center gap-2 text-left max-w-3xl mx-auto">
+          <span class="pl-3 text-slate-500 text-xl">⌕</span>
+          <input id="query" class="bg-transparent flex-1 min-w-0 outline-none py-4 text-[15px] sm:text-base font-medium" placeholder="Ask a question. Get straight to the point." autocomplete="off">
+          <button id="go" class="btn btn-primary rounded-xl px-5 sm:px-7 py-4 font-extrabold text-sm">Search <span class="ml-2">↗</span></button>
+        </form>
+        <div class="flex flex-wrap justify-center gap-2 mt-4" id="modes">
+          <button data-mode="auto" class="pill active rounded-full px-3.5 py-2 text-xs font-semibold">Auto</button>
+          <button data-mode="howto" class="pill rounded-full px-3.5 py-2 text-xs font-semibold">How to</button>
+          <button data-mode="code" class="pill rounded-full px-3.5 py-2 text-xs font-semibold">Code</button>
+          <button data-mode="facts" class="pill rounded-full px-3.5 py-2 text-xs font-semibold">Facts</button>
+          <button data-mode="compare" class="pill rounded-full px-3.5 py-2 text-xs font-semibold">Compare</button>
+        </div>
+        <div class="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[11px] text-slate-500">
+          <span>⌁ Multi-provider web search</span><span>↗ Original sources</span><span>◈ No generative AI</span>
+        </div>
+      </section>
+
+      <section id="workspace" class="hidden pb-20 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between gap-3 mb-5">
+          <div><div class="eyebrow text-[#d6f58b]">ChronoSeek results</div><h2 id="queryTitle" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1"></h2></div>
+          <button id="newSearch" class="text-xs border border-white/15 rounded-lg px-3 py-2 text-slate-300 hover:text-white">New search ↗</button>
+        </div>
+        <div id="state" class="hidden surface rounded-2xl p-5 mb-4"></div>
+        <div id="answerArea" class="hidden surface rounded-2xl p-5 sm:p-7 mb-5 fade">
+          <div class="flex items-center justify-between gap-3">
+            <div class="eyebrow text-[#d6f58b]">Extracted notes</div>
+            <button id="copyAnswer" class="text-xs border border-white/15 rounded-lg px-3 py-2 hover:border-[#d6f58b]">Copy answer</button>
+          </div>
+          <div id="answerContent" class="answer-copy mt-4"></div>
+          <div id="answerSources" class="mt-6 pt-4 border-t border-white/10"></div>
+        </div>
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-sm">Relevant sources</h3><span id="sourceCount" class="text-[11px] text-slate-500"></span>
+        </div>
+        <div id="sourceList" class="grid gap-3"></div>
+      </section>
+      <section id="recent" class="pb-20 max-w-4xl mx-auto">
+        <div class="border-t border-white/10 pt-5 flex items-center justify-between">
+          <span class="eyebrow text-slate-500">Your recent searches</span><button id="clearRecent" class="text-xs text-slate-500 hover:text-white">Clear</button>
+        </div>
+        <div id="recentItems" class="flex flex-wrap gap-2 mt-3"></div>
+      </section>
+    </main>
+    <footer id="about" class="border-t border-white/10 py-8 flex flex-col sm:flex-row justify-between gap-3 text-[11px] text-slate-500">
+      <span>CHRONOSEEK / A focused interface for the open web.</span><span>Search results are sourced, filtered and condensed locally — not AI-generated.</span>
+    </footer>
+  </div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = { mode: "auto", data: null, busy: false };
+  const API = "/api/search";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const clean = s => String(s || "").replace(/\s+/g," ").trim();
+
+  function setBusy(on) {
+    state.busy = on; $("go").disabled = on;
+    $("go").innerHTML = on ? '<span class="inline-flex items-center gap-2"><i class="spinner"></i>Searching</span>' : 'Search <span class="ml-2">↗</span>';
+  }
+  function showState(kind, text) {
+    const styles = { loading:"text-blue-100", error:"text-rose-200", empty:"text-slate-300" };
+    $("state").classList.remove("hidden");
+    $("state").innerHTML = `<div class="flex gap-3 items-center ${styles[kind]}">${kind==="loading" ? '<i class="spinner shrink-0"></i>' : ""}<span>${esc(text)}</span></div>`;
+  }
+  function hideState(){ $("state").classList.add("hidden"); }
+  function historyAdd(q) {
+    let a=[]; try{a=JSON.parse(localStorage.getItem("chrono_history")||"[]")}catch{}
+    a=[q,...a.filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,6);
+    localStorage.setItem("chrono_history",JSON.stringify(a)); drawHistory();
+  }
+  function drawHistory(){
+    let a=[];try{a=JSON.parse(localStorage.getItem("chrono_history")||"[]")}catch{}
+    $("recentItems").innerHTML=a.map(x=>`<button data-q="${esc(x)}" class="pill rounded-full px-3 py-2 text-xs">${esc(x)}</button>`).join("");
+    $("recentItems").querySelectorAll("button").forEach(b=>b.onclick=()=>{ $("query").value=b.dataset.q; runSearch(); });
+  }
+  function answerHTML(answer) {
+    if (!answer) return "";
+    if (answer.kind==="code") return `<div class="text-sm text-slate-300 mb-3">${esc(answer.explanation||"Use this example:")}</div><div class="codebox rounded-xl overflow-hidden"><div class="px-4 py-2 border-b border-white/10 flex justify-between text-[10px] text-slate-400 uppercase tracking-widest"><span>${esc(answer.language||"Code")}</span><span>Example</span></div><pre class="mono text-sm sm:text-[15px] p-4 text-[#d6f58b]">${esc(answer.content||"")}</pre></div>${answer.note?`<p class="text-xs text-slate-400 mt-3">${esc(answer.note)}</p>`:""}`;
+    if (answer.kind==="steps") return `<ol class="list-decimal pl-5 space-y-3">${(answer.items||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`;
+    if (answer.kind==="compare") return `<div class="overflow-x-auto"><table class="w-full text-sm border-collapse"><thead><tr>${(answer.columns||[]).map(x=>`<th class="text-left p-3 bg-white/[.05] border border-white/10">${esc(x)}</th>`).join("")}</tr></thead><tbody>${(answer.rows||[]).map(r=>`<tr>${r.map(c=>`<td class="p-3 border border-white/10 align-top">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    if (answer.kind==="fact") return `<div class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#d6f58b]">${esc(answer.value)}</div>${answer.context?`<p class="text-sm text-slate-400 mt-3">${esc(answer.context)}</p>`:""}`;
+    return `<div class="text-base sm:text-lg font-medium leading-8">${esc(answer.text||"")}</div>`;
+  }
+  function render(data) {
+    state.data=data; hideState();
+    $("answerArea").classList.toggle("hidden",!data.answer);
+    $("answerContent").innerHTML=answerHTML(data.answer);
+    const top=(data.sources||[]).slice(0,3);
+    $("answerSources").innerHTML=top.length?`<div class="eyebrow text-slate-500 mb-2">Source pages used</div><div class="flex flex-wrap gap-x-4 gap-y-2">${top.map(s=>`<a class="source-link text-xs" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.domain||s.title)} ↗</a>`).join("")}</div>`:"";
+    $("sourceCount").textContent=`${(data.sources||[]).length} matched pages`;
+    $("sourceList").innerHTML=(data.sources||[]).map((s,i)=>`
+      <article class="result rounded-xl p-4 sm:p-5 fade">
+        <div class="flex justify-between gap-3"><span class="eyebrow text-[#d6f58b]">${esc(s.domain||"Web source")}</span><span class="text-[10px] text-slate-500">MATCH ${String(i+1).padStart(2,"0")}</span></div>
+        <a href="${esc(s.url)}" target="_blank" rel="noopener" class="block font-bold text-base sm:text-lg mt-2 hover:text-[#d6f58b]">${esc(s.title)}</a>
+        <p class="text-sm text-slate-400 leading-6 mt-2">${esc(s.snippet||"")}</p>
+        ${s.excerpt?`<details class="mt-3"><summary class="text-xs text-blue-300 cursor-pointer">Show extracted passage</summary><p class="text-sm text-slate-300 leading-6 mt-2">${esc(s.excerpt)}</p></details>`:""}
+      </article>`).join("");
+    $("workspace").classList.remove("hidden"); $("recent").classList.add("hidden");
+  }
+  async function runSearch() {
+    const q=$("query").value.trim(); if(!q||state.busy)return;
+    $("hero").classList.add("hidden"); $("workspace").classList.remove("hidden");
+    $("queryTitle").textContent=q; $("answerArea").classList.add("hidden"); $("sourceList").innerHTML="";
+    showState("loading","Searching providers and checking original source pages…");
+    historyAdd(q); setBusy(true);
+    try {
+      const res=await fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:q,mode:state.mode})});
+      const data=await res.json();
+      if(!res.ok)throw new Error(data.error||`Search failed (${res.status})`);
+      if(!data.sources?.length && !data.answer){showState("empty","No useful matches found. Try adding context or changing the wording.");$("answerArea").classList.add("hidden");return;}
+      render(data);
+    } catch(e) { showState("error",`${e.message}. Make sure the ChronoSeek server is running and try again.`); }
+    finally {setBusy(false);}
+  }
+  $("searchForm").addEventListener("submit",e=>{e.preventDefault();runSearch()});
+  $("modes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(!b)return;state.mode=b.dataset.mode;$("modes").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));});
+  $("copyAnswer").addEventListener("click",async()=>{if(!state.data?.answer)return;const a=state.data.answer;let t=a.content||a.text||a.value||(a.items||[]).join("\n")||JSON.stringify(a);try{await navigator.clipboard.writeText(t);$("copyAnswer").textContent="Copied";setTimeout(()=>$("copyAnswer").textContent="Copy answer",1200)}catch{}});
+  $("newSearch").onclick=()=>{$("workspace").classList.add("hidden");$("hero").classList.remove("hidden");$("recent").classList.remove("hidden");$("query").focus()};
+  $("brand").onclick=e=>{e.preventDefault();$("newSearch").click()};
+  $("clearRecent").onclick=()=>{localStorage.removeItem("chrono_history");drawHistory()};
+  drawHistory();
+})();
+</script>
+</body>
+</html>
