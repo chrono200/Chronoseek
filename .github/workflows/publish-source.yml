@@ -3,39 +3,22 @@ on:
   push:
     branches: [main]
     paths:
-      - source/ChronoSeek-3.0.2-update.tar.xz
+      - source/ChronoSeek-3.0.2-server.patch.xz
+      - source/ChronoSeek-3.0.2-tests.patch.xz
+      - source/ChronoSeek-3.0.2-readme.patch.xz
 permissions:
   contents: write
 jobs:
-  unpack:
+  apply-update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract source update safely
+      - name: Apply compressed source patches
         run: |
-          python3 - <<'PY'
-          import tarfile
-          from pathlib import Path, PurePosixPath
-          root = Path.cwd().resolve()
-          archive = Path("source/ChronoSeek-3.0.2-update.tar.xz")
-          with tarfile.open(archive, "r:xz") as bundle:
-              for member in bundle.getmembers():
-                  parts = PurePosixPath(member.name).parts
-                  if not parts or parts[0] != "chronoseek" or not member.isfile():
-                      continue
-                  relative = Path(*parts[1:])
-                  if not relative.parts:
-                      continue
-                  target = (root / relative).resolve()
-                  if root not in target.parents:
-                      raise SystemExit("Unsafe archive path: " + member.name)
-                  target.parent.mkdir(parents=True, exist_ok=True)
-                  source = bundle.extractfile(member)
-                  if source is None:
-                      continue
-                  with source, target.open("wb") as output:
-                      output.write(source.read())
-          PY
+          set -euo pipefail
+          xz -dc source/ChronoSeek-3.0.2-server.patch.xz | patch --batch --forward -p0
+          xz -dc source/ChronoSeek-3.0.2-tests.patch.xz | patch --batch --forward -p0
+          xz -dc source/ChronoSeek-3.0.2-readme.patch.xz | patch --batch --forward -p0
       - name: Commit updated source files
         run: |
           git config user.name "github-actions[bot]"
