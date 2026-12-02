@@ -150,6 +150,10 @@ Search providers receive the query when ChronoSeek requests search results from 
 
 ChronoSeek rejects unsupported or non-public destination URLs before fetching source pages. Extracted passages are heuristic excerpts, not a substitute for reading the original page. Always verify important or time-sensitive information at its source.
 
+- Source-page requests validate public destinations and re-check redirect targets; HTTPS-to-HTTP redirects are rejected. This reduces unsafe redirects, but standard-library DNS validation cannot completely eliminate DNS-rebinding races.
+- Only HTML/XHTML pages are parsed. Other content types fall back to the provider search snippet. Page downloads are size-limited, and hidden, navigation, script, template and other non-content regions are skipped.
+- Displayed excerpts and extractive notes require meaningful whole-token overlap with the original query. When a fetched page contains no sufficiently matching passage, ChronoSeek leaves the answer empty rather than filling it with unrelated text.
+
 ## 6. Troubleshooting
 
 **Port already in use**

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """ChronoSeek: lightweight multi-provider search and page extraction server."""
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, urlencode, urljoin, parse_qs, unquote
-from urllib.request import Request, urlopen
+from urllib.parse import urlparse
+from urllib.request import Request, build_opener, HTTPRedirectHandler
 from html.parser import HTMLParser
-from urllib.error import HTTPError, URLError
 import json, re, time, threading, os, socket, ipaddress, html as html_lib
 from core.search_manager import SearchManager
 from core.query import build_query_plan
+from core.ranking import tokens as ranking_tokens
 
 HOST = '127.0.0.1'
 PORT = int(os.environ.get('PORT', '8787'))
-VERSION = '3.0.1-dev'
+VERSION = '3.0.2-dev'
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PUBLIC = os.path.join(ROOT, 'public')
 UA = ('Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 '
@@ -31,21 +31,55 @@ def clean(value=''):
 
 
 def terms(query):
-    stop = {'how','what','when','where','which','with','from','that','this','does',
-            'make','give','show','tell','about','please','into','your','you','for'}
-    return [x for x in re.findall(r'[\w]+', query.lower()) if len(x) > 2 and x not in stop]
+    """Use the same technical-token rules as local BM25 ranking."""
+    return ranking_tokens(query)
 
 
 def score(text, query, url=''):
-    # Match whole tokens, not arbitrary substrings (e.g. 'do' inside 'domain').
-    words = terms(query)
-    hay_words = set(re.findall(r'[a-z0-9_]+', (text + ' ' + url).lower()))
+    """Score exact token overlap; never treat a substring as a query match."""
+    words = list(dict.fromkeys(terms(query)))
+    if not words:
+        return 0.0
+    hay_words = set(terms((text or '') + ' ' + (url or '')))
     hits = sum(1 for word in words if word in hay_words)
-    value = hits * 3.0 + (hits / max(1, len(words))) * 5
+    coverage = hits / len(words)
+    value = hits * 2.5 + coverage * 5.0
+    phrase = ' '.join(words)
+    text_phrase = ' '.join(terms(text or ''))
+    if phrase and phrase in text_phrase:
+        value += 2.5
     if re.search(r'stackoverflow\.com|learn\.microsoft\.com|developer\.mozilla\.org|github\.com|docs\.', url, re.I): value += 1.5
     if re.search(r'pinterest|facebook|instagram|tiktok|quora|reddit', url, re.I): value -= 3
     if re.search(r'/tag/|/category/|/author/', url, re.I): value -= 2
     return value
+
+
+def passage_match(text, query):
+    """Return matched query-term count and coverage for one passage."""
+    query_terms = list(dict.fromkeys(terms(query)))
+    if not query_terms:
+        return 0, 0.0
+    passage_terms = set(terms(text or ''))
+    matched = sum(1 for term in query_terms if term in passage_terms)
+    return matched, matched / len(query_terms)
+
+
+def required_passage_matches(query):
+    count = len(set(terms(query)))
+    return 0 if count == 0 else max(1, (count + 1) // 2)
+
+
+def relevant_blocks(query, text):
+    """Return only sentence-sized passages with meaningful query coverage."""
+    required = required_passage_matches(query)
+    if not required:
+        return []
+    blocks = []
+    for block in text_blocks(text):
+        matched, _ = passage_match(block, query)
+        if matched >= required:
+            blocks.append(block)
+    return sorted(blocks, key=lambda block: score(block, query), reverse=True)
 
 
 def classify(query, chosen):
@@ -59,20 +93,40 @@ def classify(query, chosen):
 
 
 def safe_public_url(url):
-    """Reject non-http URLs, local names and any hostname resolving to non-public IPs."""
+    """Reject non-HTTP(S), credential-bearing, local and non-public destinations."""
     try:
         parsed = urlparse(url)
-        if parsed.scheme not in ('http', 'https') or not parsed.hostname: return False
-        host = parsed.hostname.lower().rstrip('.')
-        if host in ('localhost',) or host.endswith(('.local', '.internal')): return False
-        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM)
-        if not infos: return False
-        for info in infos:
-            ip = ipaddress.ip_address(info[4][0])
-            if not ip.is_global: return False
-        return True
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname:
+            return False
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        host = parsed.hostname.encode('idna').decode('ascii').lower().rstrip('.')
+        if host == 'localhost' or host.endswith(('.local', '.internal')):
+            return False
+        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        try:
+            addresses = [ipaddress.ip_address(host.strip('[]'))]
+        except ValueError:
+            infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+            addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
+        return bool(addresses) and all(address.is_global for address in addresses)
     except Exception:
         return False
+
+
+class SafeRedirectHandler(HTTPRedirectHandler):
+    """Validate every redirect target instead of trusting urllib's default redirector."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old_scheme = urlparse(req.full_url).scheme.lower()
+        new_scheme = urlparse(newurl).scheme.lower()
+        if old_scheme == 'https' and new_scheme != 'https':
+            raise ValueError('Blocked an HTTPS-to-HTTP redirect.')
+        if not safe_public_url(newurl):
+            raise ValueError('Blocked a redirect to a non-public or invalid URL.')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+SAFE_OPENER = build_opener(SafeRedirectHandler())
 
 
 def fetch(url, limit=2_000_000, timeout=10, allow_search_host=False):
@@ -84,8 +138,13 @@ def fetch(url, limit=2_000_000, timeout=10, allow_search_host=False):
         'Accept-Language': 'en-US,en;q=0.9',
         'Cache-Control': 'no-cache'
     })
-    with urlopen(req, timeout=timeout) as response:
-        data = response.read(limit + 1)[:limit]
+    with SAFE_OPENER.open(req, timeout=timeout) as response:
+        final_url = response.geturl()
+        if not allow_search_host and not safe_public_url(final_url):
+            raise ValueError('Blocked an unsafe final response URL.')
+        data = response.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError('Source page exceeded the configured size limit.')
         charset = response.headers.get_content_charset() or 'utf-8'
         return data.decode(charset, errors='replace'), response.headers.get('Content-Type', '')
 
@@ -130,35 +189,66 @@ class SearchHTMLParser(HTMLParser):
 
 
 class PageTextParser(HTMLParser):
-    BLOCK = {'p','div','li','br','h1','h2','h3','h4','pre','tr','section','article'}
-    SKIP = {'script','style','nav','footer','header','aside','form','noscript','svg','button'}
+    BLOCK = {'p','div','li','br','h1','h2','h3','h4','pre','tr','section','article','main'}
+    SKIP = {'script','style','nav','footer','header','aside','form','noscript','svg',
+            'button','template','iframe','object','head'}
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.parts, self.codes, self.skip = [], [], 0
+        self.parts, self.codes, self.skip_stack = [], [], []
         self.code_depth, self.code_buffer = 0, []
         self.title, self.in_title = [], False
+
+    @staticmethod
+    def _is_hidden(attrs):
+        if 'hidden' in attrs or attrs.get('aria-hidden', '').lower() == 'true':
+            return True
+        style = attrs.get('style', '').lower().replace(' ', '')
+        return bool(re.search(r'(?:display:none|visibility:hidden|content-visibility:hidden)', style))
+
     def handle_starttag(self, tag, attrs):
-        if tag in self.SKIP: self.skip += 1
-        if tag == 'title': self.in_title = True
-        if tag in ('pre','code') and not self.skip:
-            if self.code_depth == 0: self.code_buffer = []
+        attrs = dict(attrs)
+        if tag == 'title':
+            self.in_title = True
+        if tag in self.SKIP or self._is_hidden(attrs):
+            self.skip_stack.append(tag)
+            return
+        if self.skip_stack or tag == 'title':
+            return
+        if tag in ('pre','code'):
+            if self.code_depth == 0:
+                self.code_buffer = []
             self.code_depth += 1
-        if tag in self.BLOCK and not self.skip: self.parts.append('\n')
+        if tag in self.BLOCK:
+            self.parts.append('\n')
+
     def handle_endtag(self, tag):
-        if tag in self.SKIP and self.skip: self.skip -= 1
-        if tag == 'title': self.in_title = False
+        if tag == 'title':
+            self.in_title = False
+        if self.skip_stack:
+            if tag in self.skip_stack:
+                index = len(self.skip_stack) - 1 - self.skip_stack[::-1].index(tag)
+                del self.skip_stack[index:]
+            return
         if tag in ('pre','code') and self.code_depth:
             self.code_depth -= 1
             if self.code_depth == 0:
                 code = ''.join(self.code_buffer).strip()
-                if 12 < len(code) < 5000: self.codes.append(code)
+                if 12 < len(code) < 5000:
+                    self.codes.append(code)
                 self.code_buffer = []
-        if tag in self.BLOCK and not self.skip: self.parts.append('\n')
+        if tag in self.BLOCK:
+            self.parts.append('\n')
+
     def handle_data(self, data):
-        if self.in_title: self.title.append(data)
-        if not self.skip:
-            self.parts.append(data)
-            if self.code_depth and sum(map(len,self.code_buffer)) < 5000: self.code_buffer.append(data)
+        if self.in_title:
+            self.title.append(data)
+            return
+        if self.skip_stack:
+            return
+        self.parts.append(data)
+        if self.code_depth and sum(map(len, self.code_buffer)) < 5000:
+            self.code_buffer.append(data)
 
 
 def normalize_result(href, title, snippet, base):
@@ -227,25 +317,41 @@ def search_web(query):
     return normalized, errors
 
 
-def read_page(item):
+def read_page(item, query=''):
+    fallback = {**item, 'text':item.get('snippet',''), 'excerpt':'', 'snippets':[]}
     try:
-        if not safe_public_url(item['url']): return {**item, 'text': item['snippet'], 'excerpt':'', 'snippets':[]}
+        if not safe_public_url(item['url']):
+            return fallback
         page, ctype = fetch(item['url'], limit=1_500_000, timeout=8)
-        if 'html' not in ctype.lower() and '<html' not in page[:1000].lower():
-            return {**item, 'text':item['snippet'], 'excerpt':'', 'snippets':[]}
-        parser = PageTextParser(); parser.feed(page)
+        media_type = (ctype or '').split(';', 1)[0].strip().lower()
+        looks_html = bool(re.search(r'<(?:!doctype\s+html|html\b)', page[:1000], re.I))
+        if media_type:
+            if media_type not in ('text/html', 'application/xhtml+xml'):
+                return fallback
+        elif not looks_html:
+            return fallback
+        parser = PageTextParser()
+        parser.feed(page)
         text = re.sub(r'\s+', ' ', ' '.join(parser.parts)).strip()[:16000]
         codes = []
-        for code in parser.codes:
-            code = code.strip()
-            if code not in codes and 12 < len(code) < 2500: codes.append(code)
+        page_context = item.get('title', '') + ' ' + item.get('snippet', '') + ' ' + text[:1800]
+        page_is_relevant = passage_match(page_context, query)[0] >= required_passage_matches(query)
+        if page_is_relevant:
+            for code in parser.codes:
+                code = code.strip()
+                if code not in codes and 12 < len(code) < 2500:
+                    codes.append(code)
         sentences = [clean(x) for x in re.split(r'(?<=[.!?])\s+|\n+', text)
                      if 40 < len(clean(x)) < 600 and not any(n in x.lower() for n in NOISE)]
-        sentences.sort(key=lambda x: score(x, item['title'] + ' ' + item['snippet'], item['url']), reverse=True)
+        if query:
+            required = required_passage_matches(query)
+            sentences = [sentence for sentence in sentences
+                         if passage_match(sentence, query)[0] >= required]
+        sentences.sort(key=lambda x: score(x, query, item['url']), reverse=True)
         excerpt = ' '.join(sentences[:3])
         return {**item, 'text':text, 'excerpt':excerpt, 'snippets':codes[:4]}
     except Exception:
-        return {**item, 'text':item.get('snippet',''), 'excerpt':'', 'snippets':[]}
+        return fallback
 
 
 def text_blocks(text):
@@ -253,23 +359,29 @@ def text_blocks(text):
             if 40 < len(clean(x)) < 600 and not any(n in x.lower() for n in NOISE)]
 
 
-def extract_steps(text):
+def extract_steps(text, query=''):
     lines = [clean(x) for x in re.split(r'[\n•]+', text) if clean(x)]
     explicit = []
     for line in lines:
         match = re.match(r'^(?:step\s*)?\d{1,2}[.)\s:-]+(.{15,350})$', line, re.I)
-        if match: explicit.append(match.group(1))
-    if len(explicit) >= 2: return explicit[:7]
-    return [s for s in text_blocks(text) if re.search(r'first|next|then|after|finally|click|open|type|run|select|create|press|enter|install|save',s,re.I)][:5]
+        if match:
+            explicit.append(match.group(1))
+    candidates = explicit if len(explicit) >= 2 else [
+        sentence for sentence in text_blocks(text)
+        if re.search(r'first|next|then|after|finally|click|open|type|run|select|create|press|enter|install|save', sentence, re.I)
+    ]
+    if query:
+        required = required_passage_matches(query)
+        candidates = [step for step in candidates if passage_match(step, query)[0] >= required]
+    return candidates[:7 if len(explicit) >= 2 else 5]
 
 
 def make_answer(mode, query, docs):
-    """Build extractive notes from fetched source pages; never generate content."""
+    """Select extractive passages only when they contain enough query evidence."""
     top = docs[:5]
     combined = '\n'.join(d.get('text','') for d in top)
     if mode in ('code','howto'):
         snippets = [s for d in top for s in d.get('snippets',[])]
-        # Prefer snippets that contain query-relevant tokens, and avoid tiny fragments.
         if snippets:
             snippets.sort(key=lambda s: score(s, query) + min(len(s),1000)/1000, reverse=True)
             chosen = snippets[0]
@@ -278,21 +390,23 @@ def make_answer(mode, query, docs):
             return {'kind':'code','language':lang,'content':chosen[:2500],
                     'explanation':'Code extracted from ' + source + '. Check the linked source for context and version details.'}
         if mode == 'howto':
-            steps = [s for d in top for s in extract_steps(d.get('text',''))]
-            if steps: return {'kind':'steps','items':steps[:6]}
-    blocks = text_blocks(combined)
+            steps = [s for d in top for s in extract_steps(d.get('text',''), query)]
+            if steps:
+                return {'kind':'steps','items':steps[:6]}
+    blocks = relevant_blocks(query, combined)
     if mode == 'facts':
-        candidate = next((s for s in blocks if any(t in s.lower() for t in terms(query))), None)
-        if candidate: return {'kind':'text','text':candidate}
+        return {'kind':'text','text':blocks[0]} if blocks else None
     if mode == 'compare':
         parts = re.split(r'\bvs\.?\b', query, flags=re.I)
         if len(parts) >= 2:
             a,b = [x.strip() for x in parts[:2]]
-            left = ' '.join(text_blocks(' '.join(d['text'] for d in top if a.lower() in d['text'].lower()))[:2])
-            right = ' '.join(text_blocks(' '.join(d['text'] for d in top if b.lower() in d['text'].lower()))[:2])
-            if left or right: return {'kind':'compare','columns':[a,b],'rows':[[left or 'No strong matching passage found.',right or 'No strong matching passage found.']]}
-    ranked = sorted(blocks, key=lambda s:score(s,query), reverse=True)
-    answer = ' '.join(ranked[:3])
+            left_blocks = relevant_blocks(a, ' '.join(d.get('text','') for d in top))
+            right_blocks = relevant_blocks(b, ' '.join(d.get('text','') for d in top))
+            left, right = ' '.join(left_blocks[:2]), ' '.join(right_blocks[:2])
+            if left or right:
+                return {'kind':'compare','columns':[a,b],
+                        'rows':[[left or 'No strong matching passage found.', right or 'No strong matching passage found.']]}
+    answer = ' '.join(blocks[:3])
     return {'kind':'text','text':answer} if answer else None
 
 
@@ -310,7 +424,7 @@ def do_search(payload):
     # Fetch pages concurrently to keep mobile searches reasonably quick.
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=4) as pool:
-        docs = list(pool.map(read_page, results[:7])) if results else []
+        docs = list(pool.map(lambda item: read_page(item, query), results[:7])) if results else []
     docs = [d for d in docs if len(d.get('text') or d.get('snippet','')) > 20]
     docs.sort(key=lambda d: score(d['title']+' '+d['snippet']+' '+d.get('text','')[:1800], query, d['url']), reverse=True)
     sources = [{k:d.get(k,'') for k in ('title','url','domain','snippet','excerpt')} for d in docs[:8]]
