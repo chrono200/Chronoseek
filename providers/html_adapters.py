@@ -1,6 +1,10 @@
-"""Lightweight HTML search adapters. Markup is unstable; failures are explicit."""
+"""Lightweight multi-provider HTML adapters.
+
+Search pages are unstable and may block automation. Adapters fail explicitly
+instead of manufacturing result records from navigation or challenge pages.
+"""
 from html.parser import HTMLParser
-from urllib.parse import urlencode, urljoin, urlparse, parse_qs, unquote
+from urllib.parse import urlencode, urljoin, urlparse, parse_qs
 from urllib.request import Request, urlopen
 from html import unescape
 import re
@@ -67,10 +71,13 @@ class HTMLSearchProvider:
             "Accept-Language": "en-US,en;q=0.8",
         })
         with urlopen(request, timeout=9) as response:
-            body = response.read(2_000_000).decode(
+            body = response.read(1_500_000).decode(
                 response.headers.get_content_charset() or "utf-8", errors="replace")
         low = body[:100_000].lower()
-        if any(marker in low for marker in ("unusual traffic", "captcha", "verify you are human", "automated queries")):
+        if any(marker in low for marker in (
+            "unusual traffic", "captcha", "verify you are human",
+            "automated queries", "our systems have detected", "access denied",
+        )):
             raise RuntimeError("provider returned a traffic-verification page")
         parser = _Anchors()
         parser.feed(body)
@@ -89,12 +96,14 @@ class HTMLSearchProvider:
             elif parsed.hostname and parsed.hostname.endswith("duckduckgo.com") and parsed.path.startswith("/l/"):
                 absolute = (parse_qs(parsed.query).get("uddg") or [""])[0]
                 parsed = urlparse(absolute)
-            host = (parsed.hostname or "").lower()
+            if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                continue
+            if parsed.username is not None or parsed.password is not None:
+                continue
+            host = (parsed.hostname or "").lower().rstrip(".")
             if not host or _is_search_host(host):
                 continue
-            if host in ("localhost",) or host.endswith((".local", ".internal")):
-                continue
-            if host.startswith(("accounts.", "support.google.", "policies.google.")):
+            if host == "localhost" or host.endswith((".local", ".internal")):
                 continue
             absolute = parsed._replace(fragment="").geturl()
             if absolute in seen:
@@ -155,5 +164,6 @@ class BraveProvider(HTMLSearchProvider):
 
 
 def default_providers():
-    # Google is listed first for preference, but all providers are queried concurrently.
+    # Google is queried first in the priority tie-break; all providers are
+    # still retrieved concurrently so fallback coverage is available.
     return [GoogleProvider(), BingProvider(), DuckDuckGoProvider(), BraveProvider()]

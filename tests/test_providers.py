@@ -43,7 +43,6 @@ class ProviderFixtureTests(unittest.TestCase):
                 self.assertEqual(results[0].url, "https://docs.example.org/python")
                 self.assertEqual(results[0].provider, provider.name)
 
-
     def test_duckduckgo_redirect_is_unwrapped_to_original_source(self):
         html = ('<a class="result__a" href="https://duckduckgo.com/l/?uddg='
                 'https%3A%2F%2Fdocs.example.org%2Fpython">Python documentation guide</a>')
@@ -58,6 +57,12 @@ class ProviderFixtureTests(unittest.TestCase):
             results = GoogleProvider().search("Python documentation", limit=5)
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].domain, "notgoogle.com")
+
+    def test_credential_bearing_source_urls_are_rejected(self):
+        html = '<a href="https://user:password@docs.example.org/python">Python documentation guide</a>'
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            with self.assertRaisesRegex(RuntimeError, "no usable result"):
+                GoogleProvider().search("Python documentation", limit=5)
 
     def test_challenge_page_is_reported_as_provider_failure(self):
         html = "<html><body>Unusual traffic detected. Verify you are human.</body></html>"

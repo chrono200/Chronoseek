@@ -37,6 +37,17 @@ def _fields(item):
     }
 
 
+def _sort_key(item):
+    # Google is the preferred first-choice source when relevance is otherwise
+    # equal; the provider's own rank is the next tie-breaker.
+    provider_priority = getattr(item, "provider", "").lower() == "google"
+    return (
+        getattr(item, "relevance", 0.0),
+        provider_priority,
+        -getattr(item, "provider_rank", 0),
+    )
+
+
 def rank_results(query, results):
     """Assign BM25 scores using the current result set as its small corpus.
 
@@ -47,7 +58,7 @@ def rank_results(query, results):
     if not query_terms or not results:
         for item in results:
             item.relevance = 0.0
-        return sorted(results, key=lambda item: (-getattr(item, "provider_rank", 0)))
+        return sorted(results, key=_sort_key, reverse=True)
 
     fields = [_fields(item) for item in results]
     effective_lengths = []
@@ -108,13 +119,14 @@ def rank_results(query, results):
             score -= 1.0
         item.relevance = round(score, 4)
 
-    return sorted(results, key=lambda item: (item.relevance, -getattr(item, "provider_rank", 0)), reverse=True)
+    return sorted(results, key=_sort_key, reverse=True)
 
 
 def relevance(query, title, snippet="", url=""):
     """Single-document compatibility helper used by extraction and tests."""
     class _Item:
         provider_rank = 0
+        provider = ""
         def __init__(self):
             self.title, self.snippet, self.url = title, snippet, url
             self.relevance = 0.0

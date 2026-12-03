@@ -4,9 +4,9 @@ from core.ranking import rank_results, tokens
 from providers.base import SearchResult
 
 
-def item(title, url, snippet=""):
+def item(title, url, snippet="", provider="unknown"):
     from urllib.parse import urlparse
-    return SearchResult(title, url, urlparse(url).hostname or "", snippet=snippet)
+    return SearchResult(title, url, urlparse(url).hostname or "", snippet=snippet, provider=provider)
 
 
 class BM25RankingTests(unittest.TestCase):
@@ -23,6 +23,12 @@ class BM25RankingTests(unittest.TestCase):
         ranked = rank_results("cat", [unrelated, matching])
         self.assertIs(ranked[0], matching)
         self.assertLess(unrelated.relevance, matching.relevance)
+
+    def test_google_wins_equal_relevance_tie(self):
+        bing = item("Python list comprehension guide", "https://docs.example/python-list", provider="bing")
+        google = item("Python list comprehension guide", "https://docs.example/python-list", provider="google")
+        ranked = rank_results("Python list comprehension", [bing, google])
+        self.assertIs(ranked[0], google)
 
     def test_technical_tokens_are_preserved(self):
         for value in ("c", "r", "c++", "c#", ".net", "node.js"):

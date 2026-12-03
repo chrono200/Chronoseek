@@ -51,7 +51,6 @@ class QueryPlanningTests(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertTrue(any("query expansion used" in warning for warning in warnings))
 
-
     def test_expansion_runs_when_initial_candidates_are_irrelevant(self):
         unrelated = [result("Weather forecast " + str(i), "https://weather.example/page-" + str(i)) for i in range(4)]
         fallback = [result("Install Python on Termux guide", "https://docs.example/termux-python")]
@@ -61,7 +60,6 @@ class QueryPlanningTests(unittest.TestCase):
         self.assertEqual(len(p.queries), 2)
         self.assertTrue(any("query expansion used" in warning for warning in warnings))
         self.assertTrue(found)
-
 
     def test_all_providers_failed_does_not_spend_data_on_expansion(self):
         class OfflineProvider:
@@ -84,6 +82,16 @@ class QueryPlanningTests(unittest.TestCase):
         manager = SearchManager([p], retries=0, expansion_threshold=3)
         manager.search("How do I install Python on Termux?")
         self.assertEqual(len(p.queries), 1)
+
+    def test_google_duplicate_wins_provider_race(self):
+        title = "Python list comprehension guide"
+        url = "https://docs.example/python-list"
+        bing = RecordingProvider("bing", [SearchResult(title, url, "docs.example", provider="bing", provider_rank=1)])
+        google = RecordingProvider("google", [SearchResult(title, url, "docs.example", provider="google", provider_rank=1)])
+        manager = SearchManager([bing, google], retries=0, expansion_threshold=1)
+        found, _ = manager.search("Python list comprehension")
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].provider, "google")
 
 
 if __name__ == "__main__":
