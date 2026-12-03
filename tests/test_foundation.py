@@ -27,10 +27,19 @@ class FoundationTests(unittest.TestCase):
         self.assertEqual(canonical_url("https://www.example.com/a/?utm_source=x&id=4#top"),
                          "https://example.com/a?id=4")
 
+    def test_canonical_url_rejects_credentials_and_non_http(self):
+        self.assertEqual(canonical_url("https://user:pass@example.com/a"), "")
+        self.assertEqual(canonical_url("javascript:alert(1)"), "")
+
     def test_deduplicate_same_page_from_two_providers(self):
         a = SearchResult("PowerShell for statement", "https://www.example.com/a?utm_source=g", "example.com", provider="google")
         b = SearchResult("PowerShell for statement", "https://example.com/a", "example.com", provider="bing")
         self.assertEqual(len(deduplicate([a, b])), 1)
+
+    def test_same_title_on_different_hosts_is_not_deduplicated(self):
+        a = SearchResult("Getting started", "https://one.example/guide", "one.example")
+        b = SearchResult("Getting started", "https://two.example/guide", "two.example")
+        self.assertEqual(len(deduplicate([a, b])), 2)
 
     def test_relevance_prefers_exact_title_match(self):
         exact = relevance("PowerShell for loop", "PowerShell for loop examples", "Syntax and examples")

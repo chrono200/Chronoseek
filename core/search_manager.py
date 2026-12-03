@@ -41,7 +41,11 @@ class SearchManager:
         limit = max(1, min(int(limit), 30))
         plan = build_query_plan(query)
         results, warnings = self._retrieve(plan.primary, limit)
-        unique = deduplicate(results)
+
+        # Rank before URL deduplication so provider preference breaks ties for
+        # duplicate links consistently, regardless of network completion order.
+        primary_ranked = rank_results(plan.original, results)
+        unique = deduplicate(primary_ranked)
         primary_ranked = rank_results(plan.original, unique)
         useful = sum(1 for item in primary_ranked if item.relevance >= 3.0)
 
@@ -53,6 +57,7 @@ class SearchManager:
             warnings.extend("expanded query: " + item for item in expanded_warnings)
             warnings.append("deterministic query expansion used (" + plan.intent + ")")
 
-        results = deduplicate(results)
-        results = rank_results(plan.original, results)
-        return results[:limit], warnings
+        ranked = rank_results(plan.original, results)
+        unique = deduplicate(ranked)
+        ranked = rank_results(plan.original, unique)
+        return ranked[:limit], warnings
