@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, "development/chronoseek-3.0.2"]
     paths:
+      - .github/workflows/publish-source.yml
       - source/branch/ChronoSeek-3.0.2-server.patch.xz
       - source/branch/ChronoSeek-3.0.2-tests.patch.xz
       - source/branch/ChronoSeek-3.0.2-readme.patch.xz
