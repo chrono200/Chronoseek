@@ -2,9 +2,9 @@ name: ChronoSeek tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, "development/chronoseek-3.0.2"]
   pull_request:
-    branches: [main]
+    branches: [main, "development/chronoseek-3.0.2"]
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile project
-        run: python -m py_compile server.py core/*.py providers/*.py tests/*.py
+        run: python -m py_compile server.py core/*.py providers/*.py scripts/*.py tests/*.py
       - name: Run offline tests
         run: python -m unittest discover -s tests -v
       - name: Smoke-test local server

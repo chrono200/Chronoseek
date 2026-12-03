@@ -1,29 +1,48 @@
 name: Publish ChronoSeek source update
 on:
   push:
-    branches: [main]
+    branches: [main, "development/chronoseek-3.0.2"]
     paths:
-      - source/ChronoSeek-3.0.2-server.patch.xz
-      - source/ChronoSeek-3.0.2-tests.patch.xz
-      - source/ChronoSeek-3.0.2-readme.patch.xz
+      - source/branch/ChronoSeek-3.0.2-server.patch.xz
+      - source/branch/ChronoSeek-3.0.2-tests.patch.xz
+      - source/branch/ChronoSeek-3.0.2-readme.patch.xz
 permissions:
   contents: write
 jobs:
   apply-update:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Apply compressed source patches
         run: |
           set -euo pipefail
-          xz -dc source/ChronoSeek-3.0.2-server.patch.xz | patch --batch --forward -p0
-          xz -dc source/ChronoSeek-3.0.2-tests.patch.xz | patch --batch --forward -p0
-          xz -dc source/ChronoSeek-3.0.2-readme.patch.xz | patch --batch --forward -p0
-      - name: Commit updated source files
+          xz -dc source/branch/ChronoSeek-3.0.2-server.patch.xz | patch --batch --forward -p0
+          xz -dc source/branch/ChronoSeek-3.0.2-tests.patch.xz | patch --batch --forward -p0
+          xz -dc source/branch/ChronoSeek-3.0.2-readme.patch.xz | patch --batch --forward -p0
+      - name: Compile and run offline tests
         run: |
+          set -euo pipefail
+          python -m py_compile server.py core/*.py providers/*.py scripts/*.py tests/*.py
+          python -m unittest discover -s tests -v
+      - name: Smoke-test local server
+        run: |
+          set -euo pipefail
+          python server.py &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS http://127.0.0.1:8787/api/health; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8787/ >/dev/null
+      - name: Commit updated source files to this branch
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md server.py tests/test_server.py
+          git add README.md server.py tests/
           if git diff --cached --quiet; then
             echo "No source changes to publish."
           else
