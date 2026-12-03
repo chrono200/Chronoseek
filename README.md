@@ -105,7 +105,19 @@ curl -X POST http://127.0.0.1:8787/api/search \
 
 The JSON response includes the query intent, extracted notes (when source material supports them), original source URLs, provider information and provider warnings. If no sufficiently relevant source results are found, ChronoSeek returns an error instead of inventing results.
 
-## 3. Run the tests
+## 3. Check live provider availability
+
+To test whether the public HTML search pages are reachable from your current network, run:
+
+```sh
+python scripts/provider_check.py "Python Termux installation"
+```
+
+The diagnostic sends **one search request per configured provider**, concurrently, with no retry and no source-page extraction. It prints JSON with each provider's status, elapsed time, result count and up to three result domains. It does not print the query itself. Use a non-sensitive test query: the search providers will receive it as part of the request.
+
+A provider marked `ok` returned parseable result links during this single check. That does not guarantee future availability or prove that every returned page is useful. `empty` means the request completed but no supported result links were parsed. `error` can indicate a network failure, rate limit, block, challenge page or changed provider markup. Run the diagnostic sparingly; repeated checks may trigger provider protections.
+
+## 4. Run the tests
 
 From the project directory:
 
@@ -115,7 +127,7 @@ python -m unittest discover -s tests -v
 
 The test suite is offline and uses fixtures/fake providers. It checks provider URL construction, query intent, sparse-result expansion, ranking, URL canonicalisation, deduplication, page extraction and failure handling. Passing offline tests does **not** certify that a live search provider is reachable.
 
-## 4. How search works
+## 5. How search works
 
 ```text
 Original query
@@ -142,7 +154,7 @@ Original source links + extracted passages
 - ChronoSeek does not use generative AI to compose search answers. Any notes, steps or code shown are extracted and selected from fetched source pages.
 - Chrono Builder is intentionally separate and is not part of ordinary search.
 
-## 5. Provider and network limitations
+## 6. Provider and network limitations
 
 The current adapters use public HTML search pages rather than official provider APIs. Google is preferred by ordering, but it may block automated requests, return consent/challenge pages or change its markup. Bing, DuckDuckGo and Brave may also rate-limit, block or change their pages. Availability depends on provider policy, network, region and time; this repository does not claim that every provider is live or reliable on every connection.
 
@@ -154,7 +166,7 @@ ChronoSeek rejects unsupported or non-public destination URLs before fetching so
 - Only HTML/XHTML pages are parsed. Other content types fall back to the provider search snippet. Page downloads are size-limited, and hidden, navigation, script, template and other non-content regions are skipped.
 - Displayed excerpts and extractive notes require meaningful whole-token overlap with the original query. When a fetched page contains no sufficiently matching passage, ChronoSeek leaves the answer empty rather than filling it with unrelated text.
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 **Port already in use**
 
