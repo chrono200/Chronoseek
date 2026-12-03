@@ -1,3 +1,4 @@
+# Source-patch verification is safe to re-run; patches already present are skipped.
 name: Publish ChronoSeek source update
 on:
   push:
