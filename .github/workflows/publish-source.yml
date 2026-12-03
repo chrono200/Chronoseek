@@ -1,4 +1,4 @@
-# Source-patch verification is safe to re-run; patches already present are skipped.
+# Apply the server/test hardening patches only when they are not already present.
 name: Publish ChronoSeek source update
 on:
   push:
@@ -7,7 +7,6 @@ on:
       - .github/workflows/publish-source.yml
       - source/branch/ChronoSeek-3.0.2-server.patch.xz
       - source/branch/ChronoSeek-3.0.2-tests.patch.xz
-      - source/branch/ChronoSeek-3.0.2-readme.patch.xz
 permissions:
   contents: write
 jobs:
@@ -32,7 +31,10 @@ jobs:
           }
           apply_patch source/branch/ChronoSeek-3.0.2-server.patch.xz
           apply_patch source/branch/ChronoSeek-3.0.2-tests.patch.xz
-          apply_patch source/branch/ChronoSeek-3.0.2-readme.patch.xz
+      - name: Verify installation and usage documentation
+        run: |
+          grep -q '^## 1\. Installation' README.md
+          grep -q '^## 2\. Usage' README.md
       - name: Compile and run offline tests
         run: |
           set -euo pipefail
