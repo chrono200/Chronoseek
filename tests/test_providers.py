@@ -64,6 +64,16 @@ class ProviderFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "no usable result"):
                 GoogleProvider().search("Python documentation", limit=5)
 
+    def test_google_redirect_is_unwrapped_to_original_source(self):
+        html = ('<a href="https://www.google.com/url?q='
+                'https%3A%2F%2Fdocs.example.org%2Fpython&sa=U">'
+                'Python documentation guide</a>')
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            results = GoogleProvider().search("Python documentation", limit=5)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].url, "https://docs.example.org/python")
+        self.assertNotIn("google.com/url", results[0].url)
+
     def test_challenge_page_is_reported_as_provider_failure(self):
         html = "<html><body>Unusual traffic detected. Verify you are human.</body></html>"
         with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
