@@ -5,6 +5,7 @@ from urllib.request import Request
 
 from server import (
     PageTextParser, SafeRedirectHandler, fetch, make_answer, read_page, safe_public_url,
+    relevant_blocks, required_passage_matches,
 )
 
 
@@ -59,6 +60,25 @@ class ExtractionTests(unittest.TestCase):
             "snippets": [],
         }]
         self.assertIsNone(make_answer("summary", "Python Termux installation", docs))
+
+    def test_multi_term_query_rejects_single_keyword_false_positive(self):
+        query = "Python Termux installation"
+        self.assertEqual(required_passage_matches(query), 2)
+        text = (
+            "Python is a popular programming language used worldwide. "
+            "Termux installation requires downloading the Android terminal application."
+        )
+        self.assertEqual(relevant_blocks(query, text), [])
+
+    def test_multi_term_query_keeps_only_passages_with_minimum_coverage(self):
+        query = "Python Termux installation"
+        text = (
+            "Python is a popular programming language used worldwide. "
+            "Termux installation lets users install Python packages on Android."
+        )
+        blocks = relevant_blocks(query, text)
+        self.assertEqual(len(blocks), 1)
+        self.assertIn("Termux installation", blocks[0])
 
     def test_summary_uses_matching_passages_only(self):
         docs = [{
