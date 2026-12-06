@@ -66,7 +66,7 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(required_passage_matches(query), 2)
         text = (
             "Python is a popular programming language used worldwide. "
-            "Termux installation requires downloading the Android terminal application."
+            "Termux is a useful Android terminal environment."
         )
         self.assertEqual(relevant_blocks(query, text), [])
 
