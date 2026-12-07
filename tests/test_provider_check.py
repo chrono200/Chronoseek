@@ -1,4 +1,6 @@
 import unittest
+from urllib.error import HTTPError
+from io import BytesIO
 
 from scripts.provider_check import check_provider, run_diagnostic
 
@@ -29,6 +31,20 @@ class BrokenProvider:
         raise RuntimeError("fixture network failure")
 
 
+class LeakyErrorProvider:
+    name = "fixture-leaky"
+
+    def search(self, query, limit=10):
+        raise RuntimeError("request failed for https://search.example/?q=" + query)
+
+
+class HttpErrorProvider:
+    name = "fixture-http"
+
+    def search(self, query, limit=10):
+        raise HTTPError("https://search.example/?q=" + query, 429, "Too Many Requests", {}, BytesIO())
+
+
 class ProviderDiagnosticTests(unittest.TestCase):
     def test_reports_success_empty_and_failure_separately(self):
         report = run_diagnostic(
@@ -49,10 +65,20 @@ class ProviderDiagnosticTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-empty"):
             run_diagnostic("   ", [GoodProvider()])
 
-    def test_failure_does_not_echo_query(self):
-        result = check_provider(BrokenProvider(), "private test phrase")
+    def test_failure_does_not_echo_query_or_request_url(self):
+        secret = "private test phrase"
+        result = check_provider(LeakyErrorProvider(), secret)
         self.assertEqual(result["status"], "error")
-        self.assertNotIn("private test phrase", str(result))
+        self.assertNotIn(secret, str(result))
+        self.assertNotIn("search.example", str(result))
+
+    def test_http_error_reports_status_without_echoing_url(self):
+        secret = "sensitive search phrase"
+        result = check_provider(HttpErrorProvider(), secret)
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"], "HTTP response status 429")
+        self.assertNotIn(secret, str(result))
+        self.assertNotIn("search.example", str(result))
 
 
 if __name__ == "__main__":
