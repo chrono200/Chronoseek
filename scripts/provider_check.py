@@ -7,9 +7,22 @@ result pages, save queries, or send anything to a remote AI service.
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import socket
 import time
+from urllib.error import HTTPError
 
 from providers.html_adapters import default_providers
+
+
+def _safe_error(exc):
+    """Describe failure without echoing request URLs, queries, or response data."""
+    if isinstance(exc, HTTPError):
+        return "HTTP response status {}".format(exc.code)
+    if isinstance(exc, (TimeoutError, socket.timeout)):
+        return "request timed out"
+    if isinstance(exc, (ConnectionError, OSError)):
+        return "network or connection failure"
+    return "request failed ({})".format(type(exc).__name__)
 
 
 def check_provider(provider, query, limit=3):
@@ -26,12 +39,11 @@ def check_provider(provider, query, limit=3):
             "elapsed_ms": round((time.monotonic() - started) * 1000),
         }
     except Exception as exc:
-        # Error messages are bounded; URLs and query text are not echoed.
         return {
             "provider": provider.name,
             "status": "error",
             "result_count": 0,
-            "error": (str(exc).replace("\n", " ")[:180] or exc.__class__.__name__),
+            "error": _safe_error(exc),
             "elapsed_ms": round((time.monotonic() - started) * 1000),
         }
 
