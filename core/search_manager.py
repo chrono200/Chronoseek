@@ -1,11 +1,26 @@
 """Concurrent provider retrieval with bounded retries and sparse-result fallback."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import socket
 import time
+from urllib.error import HTTPError, URLError
 
 from providers.html_adapters import default_providers
 from core.query import build_query_plan
 from core.ranking import rank_results
 from core.dedup import deduplicate
+
+
+def _safe_provider_error(exc):
+    """Return a bounded diagnostic without leaking request URLs or query text."""
+    if isinstance(exc, HTTPError):
+        return "HTTP response status {}".format(exc.code)
+    if isinstance(exc, (TimeoutError, socket.timeout)):
+        return "request timed out"
+    if isinstance(exc, URLError):
+        return "provider connection failed"
+    if isinstance(exc, (ConnectionError, OSError)):
+        return "network or connection failure"
+    return "provider request failed ({})".format(type(exc).__name__)
 
 
 class SearchManager:
@@ -21,7 +36,7 @@ class SearchManager:
             try:
                 return provider.name, provider.search(query, limit), None
             except Exception as exc:
-                last_error = str(exc)[:180]
+                last_error = _safe_provider_error(exc)
                 if attempt < self.retries:
                     time.sleep(0.25 * (attempt + 1))
         return provider.name, [], last_error or "provider failed"
