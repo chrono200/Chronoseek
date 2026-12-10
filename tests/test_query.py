@@ -74,7 +74,8 @@ class QueryPlanningTests(unittest.TestCase):
         found, warnings = manager.search("How do I install Python on Termux?")
         self.assertEqual(found, [])
         self.assertEqual(provider.calls, 1)
-        self.assertTrue(any("blocked" in warning for warning in warnings))
+        self.assertTrue(any("provider request failed (RuntimeError)" in warning for warning in warnings))
+        self.assertNotIn("blocked", str(warnings))
 
     def test_no_expansion_when_primary_has_enough_results(self):
         primary = [result("Install Python on Termux guide " + str(i), "https://docs.example/termux-python-" + str(i)) for i in range(4)]

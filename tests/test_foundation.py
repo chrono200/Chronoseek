@@ -4,6 +4,8 @@ from providers.html_adapters import GoogleProvider, BingProvider, DuckDuckGoProv
 from core.dedup import deduplicate, canonical_url
 from core.ranking import relevance
 from core.search_manager import SearchManager
+from urllib.error import HTTPError
+from io import BytesIO
 
 
 class FakeProvider:
@@ -45,6 +47,30 @@ class FoundationTests(unittest.TestCase):
         exact = relevance("PowerShell for loop", "PowerShell for loop examples", "Syntax and examples")
         weak = relevance("PowerShell for loop", "Dictionary of programming terms", "A glossary")
         self.assertGreater(exact, weak)
+
+    def test_provider_warning_does_not_echo_query_or_request_url(self):
+        secret = "private search phrase"
+        provider = FakeProvider("leaky", error="failed https://search.example/?q=" + secret)
+        manager = SearchManager([provider], retries=0)
+        results, warnings = manager.search(secret)
+        self.assertEqual(results, [])
+        self.assertTrue(warnings)
+        self.assertNotIn(secret, str(warnings))
+        self.assertNotIn("search.example", str(warnings))
+
+    def test_http_provider_warning_reports_status_without_url(self):
+        class HttpProvider:
+            name = "http429"
+            def search(self, query, limit=10):
+                raise HTTPError("https://search.example/?q=" + query, 429,
+                                "Too Many Requests", {}, BytesIO())
+        secret = "private query phrase"
+        manager = SearchManager([HttpProvider()], retries=0)
+        results, warnings = manager.search(secret)
+        self.assertEqual(results, [])
+        self.assertTrue(any("HTTP response status 429" in item for item in warnings))
+        self.assertNotIn(secret, str(warnings))
+        self.assertNotIn("search.example", str(warnings))
 
     def test_search_manager_aggregates_and_reports_failures(self):
         good = SearchResult("PowerShell for loop", "https://docs.example/powershell-loop", "docs.example", provider="fixture")
