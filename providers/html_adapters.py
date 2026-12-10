@@ -34,7 +34,7 @@ def _is_non_public_ip_literal(host):
 
 
 def _clean(value):
-    return re.sub(r"\\s+", " ", unescape(value or "")).strip()
+    return re.sub(r"\s+", " ", unescape(value or "")).strip()
 
 
 class _Anchors(HTMLParser):
