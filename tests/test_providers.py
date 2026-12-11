@@ -64,6 +64,21 @@ class ProviderFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "no usable result"):
                 GoogleProvider().search("Python documentation", limit=5)
 
+    def test_private_and_reserved_ip_literal_sources_are_rejected(self):
+        urls = (
+            "http://127.0.0.1/admin",
+            "http://10.0.0.8/private",
+            "http://192.168.1.20/router",
+            "http://[::1]/private",
+            "http://[fc00::1]/private",
+        )
+        for url in urls:
+            with self.subTest(url=url):
+                html = '<a href="' + url + '">Python documentation guide</a>'
+                with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+                    with self.assertRaisesRegex(RuntimeError, "no usable result"):
+                        GoogleProvider().search("Python documentation", limit=5)
+
     def test_google_redirect_is_unwrapped_to_original_source(self):
         html = ('<a href="https://www.google.com/url?q='
                 'https%3A%2F%2Fdocs.example.org%2Fpython&sa=U">'

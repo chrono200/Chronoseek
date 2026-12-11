@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin, urlparse, parse_qs
 from urllib.request import Request, urlopen
 from html import unescape
+import ipaddress
 import re
 
 from .base import SearchResult
@@ -21,6 +22,15 @@ def _is_search_host(host):
     if host == "google.com" or host.endswith(".google.com") or host.startswith("google."):
         return True
     return any(host == domain or host.endswith("." + domain) for domain in ENGINE_DOMAINS)
+
+
+def _is_non_public_ip_literal(host):
+    """Reject private/reserved IP literals without doing extra DNS lookups."""
+    try:
+        address = ipaddress.ip_address((host or "").strip("[]"))
+    except ValueError:
+        return False
+    return not address.is_global
 
 
 def _clean(value):
@@ -104,6 +114,8 @@ class HTMLSearchProvider:
             if not host or _is_search_host(host):
                 continue
             if host == "localhost" or host.endswith((".local", ".internal")):
+                continue
+            if _is_non_public_ip_literal(host):
                 continue
             absolute = parsed._replace(fragment="").geturl()
             if absolute in seen:
