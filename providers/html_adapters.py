@@ -17,6 +17,12 @@ UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
 ENGINE_DOMAINS = ("bing.com", "duckduckgo.com", "brave.com", "mojeek.com", "yahoo.com")
 
 
+def _is_domain_or_subdomain(host, domain):
+    host = (host or "").lower().rstrip(".")
+    domain = domain.lower().rstrip(".")
+    return host == domain or host.endswith("." + domain)
+
+
 def _is_search_host(host):
     host = (host or "").lower().rstrip(".")
     if host == "google.com" or host.endswith(".google.com") or host.startswith("google."):
@@ -100,10 +106,10 @@ class HTMLSearchProvider:
             if parsed.scheme not in ("http", "https") or not parsed.hostname:
                 continue
             # Unwrap common provider redirect wrappers before validating source URLs.
-            if parsed.hostname and parsed.hostname.endswith("google.com") and parsed.path == "/url":
+            if _is_domain_or_subdomain(parsed.hostname, "google.com") and parsed.path == "/url":
                 absolute = (parse_qs(parsed.query).get("q") or parse_qs(parsed.query).get("url") or [""])[0]
                 parsed = urlparse(absolute)
-            elif parsed.hostname and parsed.hostname.endswith("duckduckgo.com") and parsed.path.startswith("/l/"):
+            elif _is_domain_or_subdomain(parsed.hostname, "duckduckgo.com") and parsed.path.startswith("/l/"):
                 absolute = (parse_qs(parsed.query).get("uddg") or [""])[0]
                 parsed = urlparse(absolute)
             if parsed.scheme not in ("http", "https") or not parsed.hostname:

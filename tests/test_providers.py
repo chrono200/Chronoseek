@@ -58,6 +58,23 @@ class ProviderFixtureTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].domain, "notgoogle.com")
 
+    def test_google_lookalike_host_is_not_unwrapped_as_google(self):
+        target = "https://evilgoogle.com/url?q=https%3A%2F%2Fdocs.example.org%2Fpython"
+        html = '<a href="' + target + '">Python documentation guide</a>'
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            results = GoogleProvider().search("Python documentation", limit=5)
+        self.assertEqual(results[0].url, target)
+        self.assertEqual(results[0].domain, "evilgoogle.com")
+
+    def test_duckduckgo_lookalike_host_is_not_unwrapped_as_duckduckgo(self):
+        target = ("https://evilduckduckgo.com/l/?uddg="
+                  "https%3A%2F%2Fdocs.example.org%2Fpython")
+        html = '<a class="result__a" href="' + target + '">Python documentation guide</a>'
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            results = DuckDuckGoProvider().search("Python documentation", limit=5)
+        self.assertEqual(results[0].url, target)
+        self.assertEqual(results[0].domain, "evilduckduckgo.com")
+
     def test_credential_bearing_source_urls_are_rejected(self):
         html = '<a href="https://user:password@docs.example.org/python">Python documentation guide</a>'
         with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
