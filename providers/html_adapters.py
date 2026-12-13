@@ -25,7 +25,7 @@ def _is_domain_or_subdomain(host, domain):
 
 def _is_search_host(host):
     host = (host or "").lower().rstrip(".")
-    if host == "google.com" or host.endswith(".google.com") or host.startswith("google."):
+    if _is_domain_or_subdomain(host, "google.com"):
         return True
     return any(host == domain or host.endswith("." + domain) for domain in ENGINE_DOMAINS)
 
