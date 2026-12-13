@@ -58,6 +58,14 @@ class ProviderFixtureTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].domain, "notgoogle.com")
 
+    def test_google_prefix_lookalike_is_not_filtered_as_search_host(self):
+        html = '<a href="https://google.evil.com/article">Python documentation guide</a>'
+        with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+            results = GoogleProvider().search("Python documentation", limit=5)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].url, "https://google.evil.com/article")
+        self.assertEqual(results[0].domain, "google.evil.com")
+
     def test_google_lookalike_host_is_not_unwrapped_as_google(self):
         target = "https://evilgoogle.com/url?q=https%3A%2F%2Fdocs.example.org%2Fpython"
         html = '<a href="' + target + '">Python documentation guide</a>'
