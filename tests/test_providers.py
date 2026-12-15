@@ -94,7 +94,7 @@ class ProviderFixtureTests(unittest.TestCase):
             "https://docs.example.org:abc/python",
             "https://docs.example.org:99999/python",
             "https://[2001:db8::1/python",
-            "https://docs.example.org\\\\evil.example/path",
+            "https://docs.example.org\\evil.example/path",
         )
         for url in urls:
             with self.subTest(url=url):
