@@ -39,6 +39,27 @@ def _is_non_public_ip_literal(host):
     return not address.is_global
 
 
+def _is_usable_source_url(url):
+    """Validate URL syntax without resolving DNS or making a network request."""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.hostname:
+            return False
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        # Accessing .port validates numeric syntax and the 0..65535 range.
+        port = parsed.port
+        if port is not None and not 1 <= port <= 65535:
+            return False
+        host = parsed.hostname
+        if any(ord(char) <= 32 or ord(char) == 127 for char in url) or "\\" in url:
+            return False
+        return True
+    except (TypeError, ValueError):
+        # urlparse raises ValueError for malformed bracketed IPv6 and ports.
+        return False
+
+
 def _clean(value):
     return re.sub(r"\s+", " ", unescape(value or "")).strip()
 
@@ -102,20 +123,17 @@ class HTMLSearchProvider:
             if not self.accept(href, title, classes):
                 continue
             absolute = urljoin(self.base_url, href)
-            parsed = urlparse(absolute)
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            if not _is_usable_source_url(absolute):
                 continue
+            parsed = urlparse(absolute)
             # Unwrap common provider redirect wrappers before validating source URLs.
             if _is_domain_or_subdomain(parsed.hostname, "google.com") and parsed.path == "/url":
                 absolute = (parse_qs(parsed.query).get("q") or parse_qs(parsed.query).get("url") or [""])[0]
-                parsed = urlparse(absolute)
             elif _is_domain_or_subdomain(parsed.hostname, "duckduckgo.com") and parsed.path.startswith("/l/"):
                 absolute = (parse_qs(parsed.query).get("uddg") or [""])[0]
-                parsed = urlparse(absolute)
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            if not _is_usable_source_url(absolute):
                 continue
-            if parsed.username is not None or parsed.password is not None:
-                continue
+            parsed = urlparse(absolute)
             host = (parsed.hostname or "").lower().rstrip(".")
             if not host or _is_search_host(host):
                 continue
