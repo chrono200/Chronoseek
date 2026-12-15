@@ -122,7 +122,10 @@ class HTMLSearchProvider:
         for href, title, classes in parser.items:
             if not self.accept(href, title, classes):
                 continue
-            absolute = urljoin(self.base_url, href)
+            try:
+                absolute = urljoin(self.base_url, href)
+            except ValueError:
+                continue
             if not _is_usable_source_url(absolute):
                 continue
             parsed = urlparse(absolute)
