@@ -128,7 +128,7 @@ class ExtractionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "size limit"):
                 fetch("https://public.example/page", limit=4)
 
-    def test_non_html_source_falls_back_to_provider_snippet(self):
+    def test_non_html_source_keeps_provider_snippet_out_of_page_text(self):
         item = {
             "title": "Python reference",
             "url": "https://docs.example/reference.pdf",
@@ -138,9 +138,11 @@ class ExtractionTests(unittest.TestCase):
         with patch("server.safe_public_url", return_value=True), \
              patch("server.fetch", return_value=("%PDF-1.7 binary data", "application/pdf")):
             result = read_page(item, "Python reference")
-        self.assertEqual(result["text"], item["snippet"])
+        self.assertEqual(result["text"], "")
+        self.assertEqual(result["snippet"], item["snippet"])
         self.assertEqual(result["excerpt"], "")
         self.assertEqual(result["snippets"], [])
+        self.assertIsNone(make_answer("summary", "Python reference", [result]))
 
     def test_safe_public_url_rejects_embedded_credentials_without_dns_lookup(self):
         self.assertFalse(safe_public_url("https://user:password@example.com/page"))
@@ -161,7 +163,8 @@ class ExtractionTests(unittest.TestCase):
         with patch("server.safe_public_url", return_value=True), \
              patch("server.fetch", return_value=("<html><body>Python reference content</body></html>", "text/plain")):
             result = read_page(item, "Python reference")
-        self.assertEqual(result["text"], item["snippet"])
+        self.assertEqual(result["text"], "")
+        self.assertEqual(result["snippet"], item["snippet"])
         self.assertEqual(result["excerpt"], "")
 
     def test_extracted_answer_is_source_derived(self):
