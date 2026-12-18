@@ -144,6 +144,20 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(result["snippets"], [])
         self.assertIsNone(make_answer("summary", "Python reference", [result]))
 
+    def test_failed_source_fetch_keeps_snippet_as_metadata_only(self):
+        item = {
+            "title": "Python reference",
+            "url": "https://docs.example/reference",
+            "domain": "docs.example",
+            "snippet": "Python reference snippet from the search provider.",
+        }
+        with patch("server.safe_public_url", return_value=True), \
+             patch("server.fetch", side_effect=OSError("connection failed")):
+            result = read_page(item, "Python reference")
+        self.assertEqual(result["text"], "")
+        self.assertEqual(result["snippet"], item["snippet"])
+        self.assertIsNone(make_answer("summary", "Python reference", [result]))
+
     def test_safe_public_url_rejects_embedded_credentials_without_dns_lookup(self):
         self.assertFalse(safe_public_url("https://user:password@example.com/page"))
 
