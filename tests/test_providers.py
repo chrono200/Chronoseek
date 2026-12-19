@@ -89,6 +89,20 @@ class ProviderFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "no usable result"):
                 GoogleProvider().search("Python documentation", limit=5)
 
+    def test_malformed_ports_and_authorities_are_rejected(self):
+        urls = (
+            "https://docs.example.org:abc/python",
+            "https://docs.example.org:99999/python",
+            "https://[2001:db8::1/python",
+            "https://docs.example.org\\evil.example/path",
+        )
+        for url in urls:
+            with self.subTest(url=url):
+                html = '<a href="' + url + '">Python documentation guide</a>'
+                with patch("providers.html_adapters.urlopen", return_value=FakeResponse(html)):
+                    with self.assertRaisesRegex(RuntimeError, "no usable result"):
+                        GoogleProvider().search("Python documentation", limit=5)
+
     def test_private_and_reserved_ip_literal_sources_are_rejected(self):
         urls = (
             "http://127.0.0.1/admin",
