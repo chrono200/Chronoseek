@@ -318,7 +318,8 @@ def search_web(query):
 
 
 def read_page(item, query=''):
-    fallback = {**item, 'text':item.get('snippet',''), 'excerpt':'', 'snippets':[]}
+    # Provider snippets remain metadata; never treat them as fetched page text.
+    fallback = {**item, 'text':'', 'excerpt':'', 'snippets':[]}
     try:
         if not safe_public_url(item['url']):
             return fallback
