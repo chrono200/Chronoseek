@@ -21,9 +21,13 @@ def canonical_url(url):
         if host.startswith("www."):
             host = host[4:]
         port = parsed.port
+        if port is not None and not 1 <= port <= 65535:
+            return ""
+        if any(ord(char) <= 32 or ord(char) == 127 for char in url) or "\\" in url:
+            return ""
         if ":" in host:  # Preserve IPv6 URL authority brackets.
             host = "[" + host + "]"
-        if port and (scheme, port) not in (("http", 80), ("https", 443)):
+        if port is not None and (scheme, port) not in (("http", 80), ("https", 443)):
             authority = f"{host}:{port}"
         else:
             authority = host
