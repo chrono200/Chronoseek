@@ -103,7 +103,7 @@ def safe_public_url(url):
         host = parsed.hostname.encode('idna').decode('ascii').lower().rstrip('.')
         if host == 'localhost' or host.endswith(('.local', '.internal')):
             return False
-        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == 'https' else 80)
         try:
             addresses = [ipaddress.ip_address(host.strip('[]'))]
         except ValueError:
