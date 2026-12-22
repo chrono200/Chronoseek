@@ -195,5 +195,12 @@ class ExtractionTests(unittest.TestCase):
         self.assertIn("Python loops repeat", answer["text"])
 
 
+    def test_source_fetch_guard_rejects_explicit_zero_port(self):
+        self.assertFalse(safe_public_url("https://example.com:0/page"))
+
+    def test_source_fetch_guard_rejects_out_of_range_port(self):
+        self.assertFalse(safe_public_url("https://example.com:65536/page"))
+
+
 if __name__ == "__main__":
     unittest.main()
